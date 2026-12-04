@@ -48,6 +48,17 @@
   .steps button.done i { background: #dcefdc; color: var(--ok); }
   .hint { margin: 6px 0 0; font-size: 12px; color: var(--sub); }
   .hint b { color: var(--ink); }
+  .hint .link { font-size: inherit; }
+  .keyok { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #edf7ee; font-size: 13px; }
+  .keyok .grow { flex: 1; }
+  .keyok .tick { width: 22px; height: 22px; border-radius: 50%; background: var(--ok); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+  .keyok b { display: block; color: var(--ok); }
+  .keyok span#keyInfo { color: var(--sub); font-size: 12px; }
+  .keyok .link { font-size: 12px; }
+  .keysteps { margin: 0 0 10px; padding-left: 20px; font-size: 13px; color: var(--sub); display: grid; gap: 4px; }
+  .keysteps a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+  .keysteps b { color: var(--ink); font-weight: 600; }
+  #keyStatus { margin-top: 8px; }
   .hint code { font: 11px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 4px; border-radius: 4px; color: var(--ink); }
   .stage.docked .cards { flex: 1; min-height: 0; overflow: auto; }
   .dock { position: relative; flex-shrink: 0; height: 42vh; min-height: 160px; max-height: 80vh; background: #fff; border-top: 1px solid var(--line); display: flex; flex-direction: column; box-shadow: 0 -8px 24px rgba(0,0,0,.05); }
@@ -301,6 +312,32 @@
         <a class="link" href="/api/csv-template" download style="font-size:13px">Download CSV template</a>
       </div>
     </div>
+
+    <div class="sec" id="keySec">
+      <h3>Kanjilive API key</h3>
+      <div class="keyok hidden" id="keyOk">
+        <span class="tick">✓</span>
+        <div><b>Key ready</b><span id="keyInfo"></span></div>
+        <span class="grow"></span>
+        <button class="link" id="keyChange" type="button">Change</button>
+        <button class="link" id="keyRemove" type="button">Remove</button>
+      </div>
+      <div id="keySetup">
+        <p class="note" style="margin-top:0">JLPT and school-grade decks get their kanji from the <b>Kanjilive API</b>, which needs <b>your own API key</b>. You only set it up once.</p>
+        <ol class="keysteps">
+          <li>Create a free account at <a href="https://rapidapi.com" target="_blank" rel="noopener noreferrer" id="signupLink">rapidapi.com</a></li>
+          <li>Open the <a href="#" target="_blank" rel="noopener noreferrer" id="listingLink">Kanji alive API page</a> and click <b>Subscribe</b></li>
+          <li>Copy your <b>X-RapidAPI-Key</b> from the code examples on that page</li>
+          <li>Paste it here and click <b>Save &amp; test</b></li>
+        </ol>
+        <div class="pathbox">
+          <input type="password" id="keyInput" placeholder="Paste your X-RapidAPI-Key" autocomplete="off" spellcheck="false">
+          <button class="btn dark" id="keySave" type="button">Save &amp; test</button>
+        </div>
+        <div class="status hidden" id="keyStatus"></div>
+        <p class="hint">The key is saved only on this computer (<code>~/.kanjideck/config.json</code>). No key? <button class="link" id="useCsv" type="button">Use your own CSV list instead</button>.</p>
+      </div>
+    </div>
   </div>
 
   <!-- ================= 3. GENERATE ================= -->
@@ -379,7 +416,7 @@
       <b class="guide-title">Make a kanji deck in 3 steps</b>
       <ol class="guide-list">
         <li><i>1</i><div><span class="t">Style</span>Pick a preset or tweak colors, fonts and sections. The preview shows the front and back of a card. You can save your look as a preset.</div></li>
-        <li><i>2</i><div><span class="t">Kanji</span>Choose a JLPT level (N5–N1) or a school grade from Kanjilive, or upload a CSV with your own kanji list.</div></li>
+        <li><i>2</i><div><span class="t">Kanji</span>Choose a JLPT level (N5–N1) or a school grade from Kanjilive (needs your own free API key; the app shows you how), or upload a CSV with your own kanji list.</div></li>
         <li><i>3</i><div><span class="t">Generate</span>Choose a folder, click <b>Generate .apkg</b>, then import the file in Anki (File → Import).</div></li>
       </ol>
     </div>
@@ -707,9 +744,47 @@
       $("#csvHint").textContent = Math.max(rows, 0) + " row" + (rows === 1 ? "" : "s") + " · click to change";
     });
   }
+  // ---------- API key ----------
+  var keyState = { configured: false }, keyEditing = false;
+  function needsKey() { return deck.source !== "csv" || $("#fillApi").checked; }
+  function renderKey() {
+    var ok = keyState.configured && !keyEditing;
+    $("#keySec").classList.toggle("hidden", !needsKey());
+    $("#keyOk").classList.toggle("hidden", !ok);
+    $("#keySetup").classList.toggle("hidden", ok);
+    var src = { env: "from RAPID_API_KEY / .env", saved: "saved on this computer", argument: "" }[keyState.source] || "";
+    $("#keyInfo").textContent = (keyState.masked || "") + (src ? " · " + src : "");
+    $("#keyRemove").classList.toggle("hidden", keyState.source !== "saved");
+    $("#keyChange").classList.toggle("hidden", keyState.source === "env");
+    $("#signupLink").href = keyState.signup_url || "https://rapidapi.com";
+    $("#listingLink").href = keyState.listing_url || "https://rapidapi.com";
+  }
+  function keyMsg(kind, msg) { var st = $("#keyStatus"); st.className = "status " + kind; st.textContent = msg; }
+  function buildKey() {
+    function save() {
+      var k = $("#keyInput").value.trim();
+      if (!k) { keyMsg("err", "Paste your API key first"); $("#keyInput").focus(); return; }
+      $("#keySave").disabled = true; keyMsg("busy", "Testing your key with Kanjilive…");
+      api("/api/key/save", { key: k }).then(function (d) {
+        keyState = d; keyEditing = false; $("#keyInput").value = ""; $("#keyStatus").className = "status hidden"; renderKey(); renderSummary();
+      }).catch(function (e) { keyMsg("err", "✗ " + e.message); })
+        .then(function () { $("#keySave").disabled = false; });
+    }
+    $("#keySave").addEventListener("click", save);
+    $("#keyInput").addEventListener("keydown", function (e) { if (e.key === "Enter") save(); });
+    $("#keyChange").addEventListener("click", function () { keyEditing = true; renderKey(); $("#keyInput").focus(); });
+    $("#keyRemove").addEventListener("click", function () {
+      if (!confirm("Remove the saved API key from this computer?")) return;
+      api("/api/key/delete", {}).then(function (d) { keyState = d; keyEditing = false; renderKey(); });
+    });
+    $("#useCsv").addEventListener("click", function () { deck.source = "csv"; $("#fillApi").checked = false; syncDeck(); });
+    $("#fillApi").addEventListener("change", renderKey);
+  }
+
   function syncDeck() {
     $$("#sourceSeg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === deck.source); });
     var isCsv = deck.source === "csv";
+    renderKey();
     $("#levelWrap").classList.toggle("hidden", isCsv);
     $("#csvWrap").classList.toggle("hidden", !isCsv);
     if (!isCsv) {
@@ -726,6 +801,7 @@
   function generate() {
     var btn = $("#genBtn");
     if (deck.source === "csv" && !deck.csvText) { showStatus("err", "Choose a CSV file first"); return; }
+    if (needsKey() && !keyState.configured) { showKeyNeeded("Add your Kanjilive API key first."); return; }
     btn.disabled = true;
     $("#afterGen").classList.add("hidden");
     showStatus("busy", deck.source === "csv" && !$("#fillApi").checked ? "Building deck from your CSV…" : "Building deck… fetching from Kanjilive can take a moment.");
@@ -739,12 +815,21 @@
       if (r) {
         if (r.duplicates.length) notes.push("Skipped duplicates: " + r.duplicates.join(" "));
         if (r.not_found.length) notes.push("Not in Kanjilive (CSV values only): " + r.not_found.join(" "));
-        if (r.api_error) notes.push("Kanjilive unavailable, used CSV values only");
+        if (r.api_error) notes.push("Kanjilive not used (" + r.api_error.split("\n")[0] + "), CSV values only");
       }
       showStatus("ok", "✓ " + d.count + " kanji saved to " + d.path, notes);
       $("#afterGen").classList.remove("hidden");
-    }).catch(function (e) { showStatus("err", "✗ " + e.message); })
-      .then(function () { btn.disabled = false; });
+    }).catch(function (e) {
+      if (e.data && e.data.needs_key) { keyState = e.data.api_key; renderKey(); showKeyNeeded(e.message); }
+      else showStatus("err", "✗ " + e.message);
+    }).then(function () { btn.disabled = false; });
+  }
+  function showKeyNeeded(msg) {
+    var st = $("#genStatus");
+    st.className = "status err";
+    st.innerHTML = "✗ " + esc(msg) + ' <button class="link" type="button" data-go="1">Set up the API key in step 2 →</button>';
+    var b = $("[data-go]", st);
+    b.addEventListener("click", function () { keyEditing = true; renderKey(); goStep(1); setTimeout(function () { $("#keySec").scrollIntoView({ block: "start" }); $("#keyInput").focus(); }, 50); });
   }
   function showStatus(kind, msg, notes) {
     var st = $("#genStatus");
@@ -873,7 +958,8 @@
     else src = "School grade " + deck.level.grade;
     var look = activePreset ? activePreset.replace(" (default)", "") : "Custom style";
     $("#summary").innerHTML = "<span>Style</span><button type=\"button\" data-go=\"0\">" + esc(look) + "</button>" +
-      "<span>Kanji</span><button type=\"button\" data-go=\"1\">" + esc(src) + "</button>";
+      "<span>Kanji</span><button type=\"button\" data-go=\"1\">" + esc(src) + "</button>" +
+      (needsKey() ? "<span>API key</span><button type=\"button\" data-go=\"1\">" + (keyState.configured ? "✓ Ready" : "✗ Missing, set it up") + "</button>" : "");
   }
   function closeGuide() { $("#guide").classList.add("hidden"); saveLS("kanjideck.guide.seen", 1); }
 
@@ -908,8 +994,8 @@
 
   // ---------- boot ----------
   fetch("/api/init").then(function (r) { return r.json(); }).then(function (d) {
-    init = d; presets = d.presets;
-    buildStyle(); buildPresets(); buildCssDock(); buildIO(); buildDeck(); buildPicker(); buildStage();
+    init = d; presets = d.presets; keyState = d.api_key || keyState;
+    buildStyle(); buildPresets(); buildCssDock(); buildIO(); buildDeck(); buildKey(); buildPicker(); buildStage();
     layoutDevices();
 
     var savedDeck = loadLS(LS_DECK) || {};

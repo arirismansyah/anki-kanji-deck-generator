@@ -21,6 +21,15 @@ from urllib.parse import parse_qs, urlparse
 
 from pydantic import ValidationError
 
+from kanjideck_generator.config.api_key import (
+    LISTING_URL,
+    SIGNUP_URL,
+    ApiKeyError,
+    delete_saved_api_key,
+    mask,
+    resolve_api_key,
+    save_api_key,
+)
 from kanjideck_generator.config.config import Config
 from kanjideck_generator.config.template import DeckTemplate
 from kanjideck_generator.config.theme import (
@@ -92,6 +101,23 @@ def _presets_payload() -> dict:
         "user": {name: t.model_dump() for name, t in list_user_presets().items()},
         "dir": str(themes_dir()),
     }
+
+
+def key_status() -> dict:
+    key, source = resolve_api_key()
+    return {"configured": bool(key), "source": source, "masked": mask(key),
+            "signup_url": SIGNUP_URL, "listing_url": LISTING_URL}
+
+
+def test_and_save_key(key: str) -> dict:
+    from kanjideck_generator.utils.api import KanjiApi
+
+    key = (key or "").strip()
+    if not key:
+        raise ValueError("Paste your API key first")
+    KanjiApi(api_key=key).test_api_key()  # raises ApiKeyError if it doesn't work
+    save_api_key(key)
+    return key_status()
 
 
 def list_dirs(path: str, show_hidden: bool = False) -> dict:
@@ -225,6 +251,7 @@ class Handler(BaseHTTPRequestHandler):
                         "grade": [g.value for g in GradeLevel],
                     },
                     "default_output_dir": str(_resolve_dir("")),
+                    "api_key": key_status(),
                 }
             )
         if url.path == "/api/dirs":
@@ -256,9 +283,16 @@ class Handler(BaseHTTPRequestHandler):
                 theme = DeckTheme.model_validate(payload.get("theme") or {})
                 save_user_preset(str(payload.get("name") or ""), theme)
                 return self._json(_presets_payload())
+            if self.path == "/api/key/save":
+                return self._json(test_and_save_key(str(payload.get("key") or "")))
+            if self.path == "/api/key/delete":
+                delete_saved_api_key()
+                return self._json(key_status())
             if self.path == "/api/presets/delete":
                 delete_user_preset(str(payload.get("name") or ""))
                 return self._json(_presets_payload())
+        except ApiKeyError as e:
+            return self._json({"error": e.problem, "needs_key": True, "api_key": key_status()}, 400)
         except ValidationError as e:
             errors = [{"field": ".".join(map(str, err["loc"])), "msg": err["msg"]} for err in e.errors()]
             return self._json({"error": "Invalid settings", "details": errors}, 400)

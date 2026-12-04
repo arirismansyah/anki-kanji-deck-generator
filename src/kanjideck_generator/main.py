@@ -12,13 +12,18 @@ from kanjideck_generator.config.theme import DeckTheme, resolve_theme
 from kanjideck_generator.utils.csv_loader import load_kanji_csv
 
 class KanjiDeck(KanjiApi, Preprocessing):
-    def __init__(self, theme: DeckTheme | dict | str | os.PathLike | None = None):
+    def __init__(self, theme: DeckTheme | dict | str | os.PathLike | None = None,
+                 api_key: str | None = None):
         """
         theme: a DeckTheme, a dict of theme settings, a path to a theme JSON
         file, or the name of a preset (built-in or saved from `kanjideck-ui`).
         None = default look.
+
+        api_key: your own Kanjilive (RapidAPI) key. Optional if it is set in the
+        RAPID_API_KEY environment variable / .env file or saved from
+        `kanjideck-ui`. Not needed for decks built from your own CSV file.
         """
-        super().__init__()
+        super().__init__(api_key=api_key)
         self.data_keys = Config.DATA_KEYS
 
         theme = resolve_theme(theme)

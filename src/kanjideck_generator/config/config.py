@@ -1,12 +1,14 @@
 import os
 from dotenv import load_dotenv, find_dotenv
 
-load_dotenv(find_dotenv())
+# Look for a .env file in the folder the user runs from (not in site-packages).
+load_dotenv(find_dotenv(usecwd=True))
+
+
 class Config():
     RAPID_API_HOST = os.getenv(
         'RAPID_API_HOST', 'kanjialive-api.p.rapidapi.com')
-    RAPID_API_KEY = os.getenv(
-        'RAPID_API_KEY', 'c417de260amshf499025b6477a05p1fca09jsna149249de0c9')
+    # No key is bundled: see kanjideck_generator.config.api_key for how users provide theirs.
     DATA_KEYS = {
         'kanji.character': 'kanji',
         'meaning': 'meaning',

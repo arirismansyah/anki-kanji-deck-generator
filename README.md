@@ -24,13 +24,35 @@ Generate **Anki flashcard decks (`.apkg`) for Japanese kanji**: every JLPT level
 ## 🛠️ Requirements
 
 * **Python 3.11** or newer
-* Internet access for JLPT / grade decks (data comes from Kanjilive). CSV decks work offline.
+* For JLPT / grade decks: internet access and **your own free Kanjilive API key** ([how to get one](#-kanjilive-api-key)). Decks from your own CSV file need neither.
 
 ## 🚀 Installation
 
 ```bash
 pip install anki-kanji-deck-generator
 ```
+
+---
+
+## 🔑 Kanjilive API key
+
+JLPT and school-grade decks get their kanji from the [Kanji alive](https://kanjialive.com/) API on RapidAPI. **The package does not include an API key**: each user creates their own (once):
+
+1. Create a free account at [rapidapi.com](https://rapidapi.com).
+2. Open the [Kanji alive API page](https://rapidapi.com/KanjiAlive/api/learn-to-read-and-write-japanese-kanji) and click **Subscribe**.
+3. Copy your **X-RapidAPI-Key** from the code examples on that page.
+4. Give it to the package in **one** of these ways (first match wins):
+
+| Where | How |
+|---|---|
+| Python | `KanjiDeck(api_key="your-key")` |
+| Environment variable | `export RAPID_API_KEY=your-key` (macOS / Linux) or `setx RAPID_API_KEY your-key` (Windows) |
+| `.env` file | `RAPID_API_KEY=your-key` in a `.env` file in the folder you run from |
+| Kanji Deck Studio | Step 2 **Kanji** → paste the key → **Save & test** (stored in `~/.kanjideck/config.json`, readable only by you) |
+
+If the key is missing or rejected, you get a clear error with these steps instead of a crash. **Decks from your own CSV file work without a key.**
+
+> Keep your key private: don't commit it to git or paste it into shared code.
 
 ---
 
@@ -55,6 +77,7 @@ Your browser opens `http://127.0.0.1:8765/`. A short guide appears on the first 
 * **JLPT**: N5, N4, N3, N2 or N1
 * **School grade**: Kyōiku grade 1–6
 * **CSV file**: your own kanji list (see [CSV format](#-decks-from-your-own-kanji-list-csv))
+* For JLPT / grade, the **Kanjilive API key** panel walks you through getting a key, then tests and saves it. Once it's set you'll see **✓ Key ready**.
 
 ### Step 3: Generate
 
@@ -69,7 +92,7 @@ kanjideck-ui --no-browser       # don't open a browser tab
 python -m kanjideck_generator.ui  # same as kanjideck-ui
 ```
 
-Saved presets are stored in `~/.kanjideck/themes/`. Set the `KANJIDECK_THEMES_DIR` environment variable to use another folder.
+Saved presets are stored in `~/.kanjideck/themes/` and a key saved in the Studio in `~/.kanjideck/config.json`. To use other folders, set `KANJIDECK_THEMES_DIR` (presets) or `KANJIDECK_HOME` (instead of `~/.kanjideck`).
 
 ---
 
@@ -80,7 +103,8 @@ Saved presets are stored in `~/.kanjideck/themes/`. Set the `KANJIDECK_THEMES_DI
 ```python
 from kanjideck_generator import KanjiDeck
 
-generator = KanjiDeck()  # default "Sakura" style
+generator = KanjiDeck()                  # default "Sakura" style, key from RAPID_API_KEY / .env / Studio
+# generator = KanjiDeck(api_key="your-key")  # or pass your key directly
 
 # JLPT levels: 'n5', 'n4', 'n3', 'n2', 'n1'
 generator.generate_deck(level_type='jlpt', level='n5', output_filename='jlpt_n5_deck.apkg')
@@ -212,7 +236,7 @@ generator = KanjiDeck(theme="Matcha")
 generator.generate_deck_from_csv("my_kanji.csv", output_filename="my_deck.apkg",
                                  deck_name="My Kanji")
 
-# Optional: fill empty cells from Kanjilive (needs internet)
+# Optional: fill empty cells from Kanjilive (needs internet and your API key)
 generator.generate_deck_from_csv("my_kanji.csv", output_filename="my_deck.apkg", fill_from_api=True)
 ```
 
@@ -231,6 +255,9 @@ Generated cards in the AnkiDroid mobile app. The front shows the kanji; the back
 
 **Will importing a new version of a deck update my existing cards?**
 Each generated deck gets new IDs, so Anki imports it as a separate deck and note type. Your review history in older decks is not changed.
+
+**"No Kanjilive API key found" or "Your Kanjilive API key was rejected"**
+Follow the [API key steps](#-kanjilive-api-key). "Rejected" means the key is wrong, or your RapidAPI account isn't subscribed to the Kanji alive API yet.
 
 **The Studio says the port is in use.**
 Run `kanjideck-ui --port 9000` (any free port).
