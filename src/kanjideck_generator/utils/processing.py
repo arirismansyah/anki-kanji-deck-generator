@@ -10,6 +10,7 @@ class Preprocessing:
                 item_value = item.get(key)
                 if (item_value == None or pd.isna(item_value)):
                     result.append(item)
+            return result
 
         for item in kanji_list:
             item_value = item.get(key)

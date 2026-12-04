@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanji Deck Studio</title>
+<style>
+  /* Plain CSS only: no :has(), nesting, color-mix() etc. Works in current Chrome, Edge, Firefox, Safari. */
+  :root {
+    --bg: #f6f5f3; --panel: #fff; --line: #ebe8e4; --ink: #1d1b19; --sub: #77716a; --soft: #f2f0ed;
+    --ok: #2e7d32; --err: #c62828; --accent: #d4008a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    color: var(--ink); background: var(--bg);
+    display: -webkit-box; display: flex; overflow: hidden;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; padding: 0; }
+  input[type=text], select, textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: #fff;
+    -webkit-appearance: none; appearance: none; outline: none;
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2377716a' stroke-width='1.5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px;
+  }
+  input[type=text]:focus, select:focus, textarea:focus { border-color: var(--ink); }
+  input[type=range] { width: 100%; accent-color: var(--ink); margin: 0; }
+  input[type=checkbox] { accent-color: var(--ink); }
+  .hidden { display: none !important; }
+
+  /* ---------- panel ---------- */
+  .panel { width: 340px; min-width: 340px; height: 100%; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 20px 14px; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 16px; transition: background .2s; }
+  .brand b { font-size: 15px; letter-spacing: -.01em; }
+  .brand .grow, .stepnav .grow, .modal footer .grow { flex: 1; }
+  .help { font-weight: 700; font-size: 14px; border: 1px solid var(--line) !important; border-radius: 50% !important; width: 28px !important; height: 28px !important; }
+  .steps { display: flex; list-style: none; margin: 0 20px; padding: 0; gap: 4px; }
+  .steps li { flex: 1; }
+  .steps button { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 0; border-radius: 8px; color: var(--sub); font-weight: 550; font-size: 13px; }
+  .steps button i, .guide-list i { font-style: normal; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; background: var(--soft); color: var(--sub); flex-shrink: 0; }
+  .steps button.on { background: var(--soft); color: var(--ink); }
+  .steps button.on i { background: var(--ink); color: #fff; }
+  .steps button.done i { background: #dcefdc; color: var(--ok); }
+  .hint { margin: 6px 0 0; font-size: 12px; color: var(--sub); }
+  .hint b { color: var(--ink); }
+  .hint code { font: 11px ui-monospace, Menlo, Consolas, monospace; background: var(--soft); padding: 1px 4px; border-radius: 4px; color: var(--ink); }
+  .stage.docked .cards { flex: 1; min-height: 0; overflow: auto; }
+  .dock { position: relative; flex-shrink: 0; height: 42vh; min-height: 160px; max-height: 80vh; background: #fff; border-top: 1px solid var(--line); display: flex; flex-direction: column; box-shadow: 0 -8px 24px rgba(0,0,0,.05); }
+  .dock-grip { position: absolute; top: -5px; left: 0; right: 0; height: 10px; cursor: ns-resize; touch-action: none; }
+  .dock-grip:after { content: ""; position: absolute; left: 50%; top: 9px; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: #d9d4ce; }
+  .dock-head { display: flex; align-items: center; gap: 12px; padding: 14px 18px 8px; }
+  .dock-head .grow { flex: 1; }
+  .dock-sub { font-size: 12px; color: var(--sub); }
+  .dock-classes { display: flex; flex-wrap: wrap; gap: 5px; padding: 0 18px 10px; }
+  .dock-classes button { font: 11px ui-monospace, Menlo, Consolas, monospace; padding: 3px 7px; border-radius: 5px; background: var(--soft); color: var(--sub); }
+  .dock-classes button:hover { color: var(--ink); background: #e9e5e0; }
+  .dock textarea { flex: 1; min-height: 0; margin: 0 18px 16px; width: auto; resize: none; font-size: 13px; line-height: 1.6; padding: 12px 14px; -moz-tab-size: 2; tab-size: 2; }
+  .intro { margin: 10px 0 2px; font-size: 13px; color: var(--sub); }
+  .intro b { color: var(--ink); }
+  .stepnav { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel); }
+  .summary { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 13px; }
+  .summary span { color: var(--sub); }
+  .summary button { justify-self: start; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .modal.guide { height: auto; width: 440px; }
+  .guide-body { padding: 22px 22px 8px; }
+  .guide-title { display: block; font-size: 17px; margin-bottom: 14px; }
+  .guide-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+  .guide-list li { display: flex; gap: 12px; font-size: 13px; color: var(--sub); }
+  .guide-list i { width: 24px; height: 24px; font-size: 12px; background: var(--ink); color: #fff; }
+  .guide-list b { color: var(--ink); }
+  .guide-list .t { display: block; color: var(--ink); font-size: 14px; font-weight: 650; margin-bottom: 1px; }
+  .scroll { flex: 1; overflow-y: auto; padding: 6px 20px 24px; -webkit-overflow-scrolling: touch; }
+  .sec { padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .sec:last-child { border-bottom: 0; }
+  .sec h3 { margin: 0 0 10px; font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--sub); display: flex; justify-content: space-between; align-items: center; }
+  .sec h3 button { font-size: 12px; letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--sub); }
+  .sec h3 button:hover { color: var(--ink); }
+
+  /* presets */
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 6px; border: 1px solid var(--line); border-radius: 99px; font-size: 13px; background: #fff; }
+  .chip:hover { border-color: #cfcac4; }
+  .chip.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .chip .dot { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.08); }
+  .chip .x { margin-left: 2px; color: var(--sub); font-size: 15px; line-height: 1; padding: 0 2px; }
+  .chip .x:hover { color: var(--err); }
+  .chip.add { padding: 5px 10px; color: var(--sub); border-style: dashed; }
+  .save-row { display: flex; gap: 6px; margin-top: 8px; }
+  .save-row input { flex: 1; }
+
+  /* colors */
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .sw { display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 8px; border: 1px solid var(--line); font-size: 13px; color: var(--sub); position: relative; overflow: hidden; }
+  .sw input[type=color] { width: 26px; height: 26px; border: 0; padding: 0; border-radius: 6px; background: none; cursor: pointer; flex-shrink: 0; }
+  .sw input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  .sw input[type=color]::-webkit-color-swatch { border: 1px solid rgba(0,0,0,.1); border-radius: 6px; }
+  .sw input[type=color]::-moz-color-swatch { border: 1px solid rgba(0,0,0,.1); border-radius: 6px; }
+  .more { margin-top: 8px; font-size: 13px; color: var(--sub); }
+  .more:hover { color: var(--ink); }
+
+  .field { margin-bottom: 10px; }
+  .field:last-child { margin-bottom: 0; }
+  .field > label, .lbl { display: block; font-size: 13px; color: var(--sub); margin-bottom: 5px; }
+  .slider { display: grid; grid-template-columns: 96px 1fr 44px; align-items: center; gap: 10px; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+  .slider output { text-align: right; font-variant-numeric: tabular-nums; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tg { padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); font-size: 13px; color: var(--sub); background: #fff; }
+  .tg.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .seg { display: flex; background: var(--soft); border-radius: 8px; padding: 3px; }
+  .seg button svg { display: block; margin: 1px auto 0; }
+  .seg button { flex: 1; padding: 5px 8px; border-radius: 6px; font-size: 13px; color: var(--sub); white-space: nowrap; }
+  .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  textarea { min-height: 110px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+  .links { display: flex; gap: 14px; font-size: 13px; }
+  .links button, .link { color: var(--sub); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+  .links button:hover, .link:hover { color: var(--ink); }
+
+  /* deck tab */
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .levels.g6 { grid-template-columns: repeat(6, 1fr); }
+  .lv { padding: 9px 0; border-radius: 8px; border: 1px solid var(--line); font-weight: 600; background: #fff; }
+  .lv.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .drop { display: block; border: 1.5px dashed #d8d3cd; border-radius: 10px; padding: 18px; text-align: center; color: var(--sub); font-size: 13px; cursor: pointer; }
+  .drop.over, .drop:hover { border-color: var(--ink); color: var(--ink); }
+  .drop b { color: var(--ink); display: block; margin-bottom: 2px; word-break: break-all; }
+  .note { margin: 0 0 10px; font-size: 13px; color: var(--sub); background: var(--soft); border-radius: 8px; padding: 9px 11px; }
+  .note b { color: var(--ink); font-weight: 600; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); margin-top: 10px; }
+  .pathbox { display: flex; gap: 6px; }
+  .pathbox input { flex: 1; min-width: 0; }
+  .btn { padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line); background: #fff; font-size: 13px; white-space: nowrap; }
+  .btn:hover { border-color: #cfcac4; }
+  .btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .cta { width: 100%; padding: 11px; border-radius: 10px; background: var(--ink); color: #fff; font-weight: 600; font-size: 14px; margin-top: 4px; }
+  .cta[disabled] { opacity: .55; cursor: progress; }
+  .status { margin-top: 10px; font-size: 13px; padding: 9px 11px; border-radius: 8px; word-break: break-all; }
+  .status.ok { background: #edf7ee; color: var(--ok); }
+  .status.err { background: #fdeeee; color: var(--err); }
+  .status.busy { background: var(--soft); color: var(--sub); }
+  .status small { display: block; margin-top: 4px; color: var(--sub); }
+
+  /* ---------- stage ---------- */
+  .stage { flex: 1; min-width: 0; height: 100%; overflow: auto; display: flex; flex-direction: column; }
+  .stage.docked { overflow: hidden; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 14px 24px; flex-wrap: wrap; }
+  .bar .grow { flex: 1; }
+  .bar .seg { background: #ebe8e4; }
+  .icon-btn { width: 32px; height: 32px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; color: var(--sub); border: 1px solid transparent; }
+  .icon-btn:hover { background: #ebe8e4; color: var(--ink); }
+  .icon-btn.on { background: var(--ink); color: #fff; }
+  .cards { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 28px; padding: 8px 24px 40px; }
+  .face { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .face span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--sub); }
+  .device { position: relative; overflow: hidden; background: #fff; border-radius: 18px; box-shadow: 0 0 0 6px #fff, 0 0 0 7px var(--line), 0 12px 36px rgba(0,0,0,.08); }
+  .device.desktop { border-radius: 8px; box-shadow: 0 0 0 1px var(--line), 0 12px 36px rgba(0,0,0,.08); }
+  .device iframe { display: block; border: 0; position: absolute; top: 0; left: 0; -webkit-transform-origin: 0 0; transform-origin: 0 0; background: #fff; }
+  .dims { font-size: 11px; color: var(--sub); text-align: center; margin: -10px 0 4px; }
+  .errors { margin: 0 24px; color: var(--err); font-size: 13px; }
+
+  /* ---------- folder picker ---------- */
+  .modal-bg { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(20,18,16,.35); display: flex; align-items: center; justify-content: center; z-index: 10; padding: 20px; }
+  .modal { width: 520px; max-width: 100%; height: 560px; max-height: 100%; background: #fff; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.2); display: flex; flex-direction: column; overflow: hidden; }
+  .modal header { padding: 16px 18px 10px; }
+  .modal header b { display: block; margin-bottom: 10px; }
+  .crumbs { display: flex; flex-wrap: wrap; gap: 2px; font-size: 13px; margin: 10px 0 0; color: var(--sub); }
+  .crumbs button { padding: 2px 5px; border-radius: 5px; }
+  .crumbs button:hover { background: var(--soft); color: var(--ink); }
+  .crumbs i { font-style: normal; opacity: .5; }
+  .short { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 18px 10px; border-bottom: 1px solid var(--line); }
+  .short button { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--soft); color: var(--sub); }
+  .short button:hover { color: var(--ink); }
+  .dirs { flex: 1; overflow-y: auto; padding: 6px; }
+  .dirs button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 7px 12px; border-radius: 7px; }
+  .dirs button:hover, .dirs button.kb { background: var(--soft); }
+  .dirs .empty { padding: 24px; text-align: center; color: var(--sub); font-size: 13px; }
+  .dirs mark { background: #fff1b8; color: inherit; border-radius: 2px; }
+  .modal footer { display: flex; gap: 8px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); }
+  .modal footer .sel { flex: 1; min-width: 0; font-size: 12px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+  @media (max-width: 860px) {
+    .dock { position: fixed; left: 0; right: 0; bottom: 0; height: 60vh; z-index: 5; }
+    .dock-sub { display: none; }
+    body { display: block; overflow: auto; }
+    .panel { width: 100%; min-width: 0; height: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .scroll { overflow: visible; }
+    .stage { height: auto; }
+  }
+</style>
+</head>
+<body>
+
+<aside class="panel">
+  <div class="brand"><div class="logo" id="logo">漢</div><b>Kanji Deck Studio</b><span class="grow"></span>
+    <button class="icon-btn help" id="helpBtn" type="button" title="How it works" aria-label="How it works">?</button></div>
+  <ol class="steps" role="tablist">
+    <li><button class="on" data-step="0" type="button" role="tab"><i>1</i>Style</button></li>
+    <li><button data-step="1" type="button" role="tab"><i>2</i>Kanji</button></li>
+    <li><button data-step="2" type="button" role="tab"><i>3</i>Generate</button></li>
+  </ol>
+
+  <!-- ================= 1. STYLE ================= -->
+  <div class="scroll step" id="step-0">
+    <p class="intro">Choose how your cards look. Start from a preset, then adjust anything. The preview on the right updates as you go.</p>
+    <div class="sec">
+      <h3>Presets <button id="saveToggle" type="button">+ Save current</button></h3>
+      <div class="chips" id="presetChips"></div>
+      <div class="save-row hidden" id="saveRow">
+        <input type="text" id="presetName" placeholder="Preset name" maxlength="60">
+        <button class="btn dark" id="presetSave" type="button">Save</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>Colors</h3>
+      <div class="swatches" id="mainColors"></div>
+      <button class="more" id="moreColorsBtn" type="button">More colors ▾</button>
+      <div class="swatches hidden" id="moreColors" style="margin-top:8px"></div>
+    </div>
+
+    <div class="sec">
+      <h3>Text</h3>
+      <div class="two field">
+        <div><span class="lbl">Font</span><select id="fontSelect"></select></div>
+        <div><span class="lbl">Kanji weight</span>
+          <select data-k="kanji_weight" data-num="1">
+            <option value="100">Thin</option><option value="200">Extra light</option><option value="300">Light</option>
+            <option value="400">Regular</option><option value="500">Medium</option><option value="600">Semibold</option>
+            <option value="700">Bold</option><option value="800">Extra bold</option><option value="900">Black</option>
+          </select></div>
+      </div>
+      <div class="field hidden" id="fontCustomWrap"><input type="text" data-k="font_family" placeholder="'My Font', sans-serif"></div>
+      <div id="sliders"></div>
+      <p class="hint">Sizes are for tablet &amp; desktop. On phones they shrink about 15–20% automatically.</p>
+    </div>
+
+    <div class="sec">
+      <h3>Layout</h3>
+      <div class="field"><span class="lbl">Readings</span>
+        <div class="seg" data-seg="readings_layout"><button data-v="side" type="button">Side by side</button><button data-v="stacked" type="button">Stacked</button></div>
+      </div>
+      <div class="slider"><span>Corners</span><input type="range" data-k="border_radius"><output data-o="border_radius" data-unit="px"></output></div>
+      <div class="slider"><span>Max width</span><input type="range" data-k="card_max_width" step="10"><output data-o="card_max_width" data-unit="px"></output></div>
+      <div class="slider"><span>Front height</span><input type="range" data-k="front_height"><output data-o="front_height" data-unit="%"></output></div>
+      <div class="slider" id="backHeightRow"><span>Back height</span><input type="range" data-k="back_height"><output data-o="back_height" data-unit="%"></output></div>
+      <label class="check" style="margin:0 0 8px"><input type="checkbox" data-k="back_auto_height" data-bool="1"> Back height: auto (fit content)</label>
+      <p class="hint" style="margin:0 0 10px">Heights are % of the screen, so they fit phones, tablets and desktop. Width is capped on big screens.</p>
+      <span class="lbl">Show</span>
+      <div class="toggles">
+        <button class="tg" data-tg="show_meaning" type="button">Meaning</button>
+        <button class="tg" data-tg="show_romaji" type="button">Romaji</button>
+        <button class="tg" data-tg="show_mnemonic" type="button">Mnemonic</button>
+        <button class="tg" data-tg="use_gradient" type="button">Gradient</button>
+        <button class="tg" data-tg="show_shadow" type="button">Shadow</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h3>Custom CSS <button id="cssExpand" type="button">⤢ Open editor</button></h3>
+      <textarea data-k="custom_css" id="cssSmall" spellcheck="false" placeholder=".kanji-front { letter-spacing: 4px; }"></textarea>
+      <p class="hint">Optional, for advanced tweaks. Added after the generated style.</p>
+    </div>
+
+    <div class="sec">
+      <h3>Style file</h3>
+      <p class="hint" style="margin:0 0 8px">Save this style as a <b>.json</b> file to back it up, move it to another computer, share it with friends, or use it from Python: <code>KanjiDeck(theme="my-style.json")</code>.</p>
+      <div class="links">
+        <button id="exportBtn" type="button">Download .json</button>
+        <button id="importBtn" type="button">Load .json</button>
+        <button id="resetBtn" type="button">Reset to default</button>
+      </div>
+      <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+    </div>
+  </div>
+
+  <!-- ================= 2. KANJI ================= -->
+  <div class="scroll step hidden" id="step-1">
+    <p class="intro">Choose which kanji go into the deck: a ready-made level from Kanjilive, or your own list from a CSV file.</p>
+    <div class="sec">
+      <h3>Source</h3>
+      <div class="seg" id="sourceSeg">
+        <button data-v="jlpt" class="on" type="button">JLPT</button>
+        <button data-v="grade" type="button">School grade</button>
+        <button data-v="csv" type="button">CSV file</button>
+      </div>
+      <div style="margin-top:12px" id="levelWrap"><div class="levels" id="levels"></div></div>
+      <div style="margin-top:12px" class="hidden" id="csvWrap">
+        <p class="note">Use your <b>own kanji list</b>. The cards are built from the data in your CSV file, not from the built-in Kanjilive API, so you can write your own meanings, readings and mnemonics.</p>
+        <label class="drop" id="drop">
+          <input type="file" id="csvFile" accept=".csv,text/csv" class="hidden">
+          <b id="csvLabel">Choose or drop a CSV</b>
+          <span id="csvHint">Columns: kanji (required), meaning, kunyomi_ja, kunyomi, onyomi_ja, onyomi, mnemonic</span>
+        </label>
+        <label class="check"><input type="checkbox" id="fillApi"> Optional: fill empty cells from Kanjilive (needs internet)</label>
+        <div class="field" style="margin-top:10px"><label for="deckName">Deck name</label><input type="text" id="deckName" placeholder="Kanji Deck - (file name)"></div>
+        <a class="link" href="/api/csv-template" download style="font-size:13px">Download CSV template</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 3. GENERATE ================= -->
+  <div class="scroll step hidden" id="step-2">
+    <p class="intro">Pick where to save the <b>.apkg</b> file, then generate it.</p>
+    <div class="sec">
+      <h3>Summary</h3>
+      <div class="summary" id="summary"></div>
+    </div>
+    <div class="sec">
+      <h3>Save to</h3>
+      <div class="field">
+        <label for="outDir">Folder</label>
+        <div class="pathbox"><input type="text" id="outDir" spellcheck="false"><button class="btn" id="browseBtn" type="button">Browse…</button></div>
+      </div>
+      <div class="field"><label for="outFile">File name</label><input type="text" id="outFile" placeholder="auto"></div>
+    </div>
+
+    <div class="sec">
+      <button class="cta" id="genBtn" type="button">Generate .apkg</button>
+      <div class="status hidden" id="genStatus"></div>
+      <div class="note hidden" id="afterGen" style="margin-top:10px">Next: open <b>Anki</b> → <b>File → Import</b> and choose the file above. On a phone, open the file with AnkiDroid / AnkiMobile.</div>
+    </div>
+  </div>
+
+  <nav class="stepnav">
+    <button class="btn" id="prevBtn" type="button">← Back</button>
+    <span class="grow"></span>
+    <button class="btn dark" id="nextBtn" type="button">Next →</button>
+  </nav>
+</aside>
+
+<main class="stage">
+  <div class="bar">
+    <div class="seg" id="sampleSeg"></div>
+    <span class="grow"></span>
+    <div class="seg" id="deviceSeg">
+      <button data-v="phone" class="on" type="button">Phone</button>
+      <button data-v="tablet" type="button">Tablet</button>
+      <button data-v="desktop" type="button">Desktop</button>
+    </div>
+    <div class="seg" id="orientSeg" title="Orientation">
+      <button data-v="portrait" class="on" type="button" aria-label="Portrait" title="Portrait"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/></svg></button>
+      <button data-v="landscape" type="button" aria-label="Landscape" title="Landscape"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/></svg></button>
+    </div>
+    <button class="icon-btn" id="nightBtn" title="Anki night mode" type="button" aria-label="Night mode">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </div>
+  <div class="errors" id="errors"></div>
+  <div class="dims" id="dims"></div>
+  <div class="cards" id="cards">
+    <div class="face"><span>Front</span><div class="device"><iframe id="front" title="Front preview"></iframe></div></div>
+    <div class="face"><span>Back</span><div class="device"><iframe id="back" title="Back preview"></iframe></div></div>
+  </div>
+  <section class="dock hidden" id="cssDock" aria-label="Custom CSS editor">
+    <div class="dock-grip" id="dockGrip" title="Drag to resize"></div>
+    <div class="dock-head">
+      <b>Custom CSS</b>
+      <span class="dock-sub">Click a class to insert it · Tab indents · preview updates live</span>
+      <span class="grow"></span>
+      <button class="btn" id="cssClose" type="button">Done</button>
+    </div>
+    <div class="dock-classes" id="cssClasses"></div>
+    <textarea id="cssBig" spellcheck="false" autocomplete="off" placeholder="/* Example */
+.kanji-front {
+  letter-spacing: 4px;
+}"></textarea>
+  </section>
+</main>
+
+<!-- guide -->
+<div class="modal-bg hidden" id="guide">
+  <div class="modal guide" role="dialog" aria-label="How it works">
+    <div class="guide-body">
+      <b class="guide-title">Make a kanji deck in 3 steps</b>
+      <ol class="guide-list">
+        <li><i>1</i><div><span class="t">Style</span>Pick a preset or tweak colors, fonts and sections. The preview shows the front and back of a card. You can save your look as a preset.</div></li>
+        <li><i>2</i><div><span class="t">Kanji</span>Choose a JLPT level (N5–N1) or a school grade from Kanjilive, or upload a CSV with your own kanji list.</div></li>
+        <li><i>3</i><div><span class="t">Generate</span>Choose a folder, click <b>Generate .apkg</b>, then import the file in Anki (File → Import).</div></li>
+      </ol>
+    </div>
+    <footer><span class="grow"></span><button class="btn dark" id="guideClose" type="button">Let's start</button></footer>
+  </div>
+</div>
+
+<!-- folder picker -->
+<div class="modal-bg hidden" id="picker">
+  <div class="modal" role="dialog" aria-label="Choose folder">
+    <header>
+      <b>Choose output folder</b>
+      <input type="text" id="dirSearch" placeholder="Search folders here, or type a path and press Enter" spellcheck="false" autocomplete="off">
+      <div class="crumbs" id="crumbs"></div>
+    </header>
+    <div class="short" id="shortcuts"></div>
+    <div class="dirs" id="dirList"></div>
+    <footer>
+      <span class="sel" id="dirSel"></span>
+      <button class="btn" id="pickCancel" type="button">Cancel</button>
+      <button class="btn dark" id="pickUse" type="button">Use this folder</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  var LS_THEME = "kanjideck.theme.v1", LS_DECK = "kanjideck.deck.v1";
+
+  var MAIN_COLORS = [["primary_color", "Primary"], ["secondary_color", "Gradient"], ["header_text_color", "Kanji"], ["card_background", "Card"]];
+  var MORE_COLORS = [["meaning_background", "Meaning bg"], ["reading_background", "Readings bg"], ["border_color", "Dividers"],
+    ["text_color", "Text"], ["muted_color", "Romaji"], ["label_color", "Labels"],
+    ["mnemonic_background", "Hint bg"], ["mnemonic_border", "Hint border"], ["mnemonic_accent", "Hint label"]];
+  var SLIDERS = [["front_kanji_size", "Front kanji"], ["back_kanji_size", "Back kanji"], ["meaning_size", "Meaning"],
+    ["reading_ja_size", "Kana"], ["romaji_size", "Romaji"], ["mnemonic_size", "Mnemonic"]];
+  var FONTS = [
+    ["Gothic (sans)", "'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif"],
+    ["Mincho (serif)", "'Hiragino Mincho ProN', 'Yu Mincho', 'MS Mincho', serif"],
+    ["Rounded", "'Hiragino Maru Gothic ProN', 'Kosugi Maru', 'Yu Gothic', sans-serif"],
+    ["Noto Sans JP", "'Noto Sans JP', sans-serif"],
+    ["Noto Serif JP", "'Noto Serif JP', serif"]
+  ];
+
+  var init, theme, presets, activePreset = "", sample = 0, night = false;
+  var deck = { source: "jlpt", level: { jlpt: "n5", grade: 1 }, csvText: "", csvName: "" };
+  var renderTimer, renderSeq = 0;
+
+  function $(s, el) { return (el || document).querySelector(s); }
+  function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
+  function esc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function assign(a, b) { for (var k in b) if (Object.prototype.hasOwnProperty.call(b, k)) a[k] = b[k]; return a; }
+  function pick(obj) { var out = {}; for (var k in obj) if (k in init.defaults) out[k] = obj[k]; return out; }
+  function loadLS(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function saveLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  function api(path, body) {
+    var opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+    return fetch(path, opts).then(function (r) {
+      return r.json().then(function (d) {
+        if (!r.ok) { var e = new Error(d.details ? d.details.map(function (x) { return x.field + ": " + x.msg; }).join("; ") : d.error); e.data = d; throw e; }
+        return d;
+      });
+    });
+  }
+
+  // ---------- mini Anki/mustache renderer ----------
+  function renderTemplate(tpl, data) {
+    function truthy(k) { var v = data[k]; return v != null && String(v).trim() !== ""; }
+    var prev;
+    do {
+      prev = tpl;
+      tpl = tpl.replace(/\{\{#(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, function (_, k, inner) { return truthy(k) ? inner : ""; })
+               .replace(/\{\{\^(\w+)\}\}([\s\S]*?)\{\{\/\1\}\}/g, function (_, k, inner) { return truthy(k) ? "" : inner; });
+    } while (tpl !== prev);
+    return tpl.replace(/\{\{(\w+)\}\}/g, function (_, k) { return esc(data[k]); });
+  }
+  function frameDoc(css, body) {
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
+      "<style>html,body{margin:0}body{padding:12px;font-family:sans-serif;background:" + (night ? "#2f2f31" : "#fff") + ";color:" + (night ? "#eee" : "#000") + "}</style>" +
+      "<style>" + css + "</style></head><body class=\"card" + (night ? " nightMode night_mode" : "") + "\">" + body + "</body></html>";
+  }
+
+  // ---------- render ----------
+  function scheduleRender() { clearTimeout(renderTimer); renderTimer = setTimeout(render, 120); }
+  function render() {
+    saveLS(LS_THEME, theme);
+    $("#logo").style.background = theme.primary_color === "#ffffff" ? theme.header_text_color : theme.primary_color;
+    var seq = ++renderSeq;
+    api("/api/css", { theme: theme }).then(function (d) {
+      if (seq !== renderSeq) return;
+      $("#errors").textContent = "";
+      var s = init.samples[sample], front = renderTemplate(init.front, s);
+      setFrame($("#front"), frameDoc(d.css, front));
+      setFrame($("#back"), frameDoc(d.css, renderTemplate(init.back, assign({ FrontSide: front }, s))));
+    }).catch(function (e) { if (seq === renderSeq) $("#errors").textContent = e.message; });
+  }
+  function setFrame(f, html) { f.srcdoc = html; }
+
+  // ---------- style controls ----------
+  function swatch(key, label) {
+    return '<label class="sw"><input type="color" data-k="' + key + '">' + esc(label) + "</label>";
+  }
+  function buildStyle() {
+    $("#mainColors").innerHTML = MAIN_COLORS.map(function (c) { return swatch(c[0], c[1]); }).join("");
+    $("#moreColors").innerHTML = MORE_COLORS.map(function (c) { return swatch(c[0], c[1]); }).join("");
+    var props = init.schema.properties;
+    $("#sliders").innerHTML = SLIDERS.map(function (s) {
+      var p = props[s[0]];
+      return '<div class="slider"><span>' + s[1] + '</span><input type="range" data-k="' + s[0] + '" min="' + p.minimum + '" max="' + p.maximum + '"><output data-o="' + s[0] + '"></output></div>';
+    }).join("");
+    ["border_radius", "card_max_width", "front_height", "back_height"].forEach(function (k) {
+      var el = $('input[data-k="' + k + '"]'); el.min = props[k].minimum; el.max = k === "card_max_width" ? 1200 : props[k].maximum;
+    });
+    $("#fontSelect").innerHTML = FONTS.map(function (f, i) { return '<option value="' + i + '">' + f[0] + "</option>"; }).join("") + '<option value="custom">Custom…</option>';
+
+    var tab = $("#step-0");
+    tab.addEventListener("input", onInput);
+    tab.addEventListener("change", onInput);
+    $("#fontSelect").addEventListener("change", function () {
+      var v = this.value;
+      $("#fontCustomWrap").classList.toggle("hidden", v !== "custom");
+      if (v !== "custom") set("font_family", FONTS[+v][1]);
+      else $('[data-k="font_family"]').focus();
+    });
+    $$("[data-tg]").forEach(function (b) { b.addEventListener("click", function () { set(b.getAttribute("data-tg"), !theme[b.getAttribute("data-tg")]); }); });
+    $$("[data-seg] button").forEach(function (b) {
+      b.addEventListener("click", function () { set(b.parentNode.getAttribute("data-seg"), b.getAttribute("data-v")); });
+    });
+    $("#moreColorsBtn").addEventListener("click", function () {
+      var hid = $("#moreColors").classList.toggle("hidden");
+      this.textContent = hid ? "More colors ▾" : "Fewer colors ▴";
+    });
+  }
+  function onInput(e) {
+    var el = e.target, k = el.getAttribute && el.getAttribute("data-k");
+    if (!k) return;
+    var v = el.type === "checkbox" ? el.checked : el.type === "range" || el.getAttribute("data-num") ? Number(el.value) : el.value;
+    set(k, v, true);
+    if (k === "custom_css") $("#cssBig").value = v;
+  }
+  function set(k, v, fromInput) {
+    theme[k] = v;
+    activePreset = "";
+    if (fromInput) { var o = $('[data-o="' + k + '"]'); if (o) showOut(o, v); renderPresetChips(); syncDependent(); }
+    else syncStyle();
+    scheduleRender();
+  }
+  function showOut(o, v) { o.textContent = v + (o.getAttribute("data-unit") || ""); }
+  function syncDependent() {
+    var auto = !!theme.back_auto_height, row = $("#backHeightRow");
+    row.style.opacity = auto ? ".4" : "1";
+    $("input", row).disabled = auto;
+  }
+  function syncStyle() {
+    $$("#step-0 [data-k]").forEach(function (el) {
+      var v = theme[el.getAttribute("data-k")];
+      if (el.type === "checkbox") el.checked = !!v;
+      else if (el.value !== String(v)) el.value = v;
+    });
+    if ($("#cssBig").value !== theme.custom_css) $("#cssBig").value = theme.custom_css;
+    $$("[data-o]").forEach(function (o) { showOut(o, theme[o.getAttribute("data-o")]); });
+    syncDependent();
+    $$("[data-tg]").forEach(function (b) { b.classList.toggle("on", !!theme[b.getAttribute("data-tg")]); });
+    $$("[data-seg]").forEach(function (s) {
+      $$("button", s).forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === theme[s.getAttribute("data-seg")]); });
+    });
+    var fi = -1;
+    FONTS.forEach(function (f, i) { if (f[1] === theme.font_family) fi = i; });
+    $("#fontSelect").value = fi < 0 ? "custom" : String(fi);
+    $("#fontCustomWrap").classList.toggle("hidden", fi >= 0);
+    renderPresetChips();
+  }
+  function applyTheme(t, name) {
+    theme = assign(assign({}, init.defaults), pick(t || {}));
+    activePreset = name || "";
+    syncStyle();
+    render();
+  }
+
+  // ---------- presets ----------
+  function renderPresetChips() {
+    function chip(name, t, user) {
+      var bg = t.use_gradient ? "linear-gradient(135deg," + t.primary_color + "," + t.secondary_color + ")" : t.primary_color;
+      return '<button type="button" class="chip' + (activePreset === name ? " on" : "") + '" data-preset="' + esc(name) + '" data-user="' + (user ? 1 : 0) + '">' +
+        '<span class="dot" style="background:' + bg + '"></span>' + esc(name.replace(" (default)", "")) +
+        (user ? '<span class="x" data-del="' + esc(name) + '" title="Delete preset">×</span>' : "") + "</button>";
+    }
+    var html = "";
+    for (var n in presets.builtin) html += chip(n, presets.builtin[n], false);
+    for (var u in presets.user) html += chip(u, presets.user[u], true);
+    $("#presetChips").innerHTML = html;
+  }
+  function buildPresets() {
+    $("#presetChips").addEventListener("click", function (e) {
+      var del = e.target.getAttribute("data-del");
+      if (del) {
+        e.stopPropagation();
+        if (!confirm('Delete preset "' + del + '"?')) return;
+        api("/api/presets/delete", { name: del }).then(function (p) { presets = p; if (activePreset === del) activePreset = ""; renderPresetChips(); });
+        return;
+      }
+      var b = e.target.closest ? e.target.closest("[data-preset]") : null;
+      if (!b) return;
+      var name = b.getAttribute("data-preset");
+      applyTheme(b.getAttribute("data-user") === "1" ? presets.user[name] : presets.builtin[name], name);
+    });
+    $("#saveToggle").addEventListener("click", function () {
+      var hid = $("#saveRow").classList.toggle("hidden");
+      if (!hid) { $("#presetName").value = activePreset && presets.user[activePreset] ? activePreset : ""; $("#presetName").focus(); }
+    });
+    function save() {
+      var name = $("#presetName").value.trim();
+      if (!name) return $("#presetName").focus();
+      if (presets.user[name] && !confirm('Overwrite preset "' + name + '"?')) return;
+      api("/api/presets/save", { name: name, theme: theme }).then(function (p) {
+        presets = p; activePreset = name; $("#saveRow").classList.add("hidden"); renderPresetChips();
+      }).catch(function (e) { alert(e.message); });
+    }
+    $("#presetSave").addEventListener("click", save);
+    $("#presetName").addEventListener("keydown", function (e) { if (e.key === "Enter") save(); if (e.key === "Escape") $("#saveRow").classList.add("hidden"); });
+  }
+
+  // ---------- CSS editor dock ----------
+  var CSS_CLASSES = [".kanji-card", ".kanji-front", ".kanji-back", ".kanji-top", ".kanji-meaning", ".kanji-readings",
+    ".reading-left", ".reading-right", ".label", ".value-ja", ".value-romaji", ".kanji-mnemonic", ".mnemonic-label", ".mnemonic-text"];
+  function buildCssDock() {
+    var big = $("#cssBig");
+    $("#cssClasses").innerHTML = CSS_CLASSES.map(function (c) { return '<button type="button" data-cls="' + c + '">' + c + "</button>"; }).join("");
+    $("#cssExpand").addEventListener("click", function () { openDock(true); });
+    $("#cssClose").addEventListener("click", function () { openDock(false); });
+    big.addEventListener("input", function () { $("#cssSmall").value = big.value; set("custom_css", big.value, true); });
+    big.addEventListener("keydown", function (e) {
+      if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); insertAtCursor(big, "  "); }
+      else if (e.key === "Escape") openDock(false);
+    });
+    $("#cssClasses").addEventListener("click", function (e) {
+      var c = e.target.getAttribute("data-cls"); if (!c) return;
+      // Always add a new block at the end, cursor inside it.
+      var text = big.value.replace(/\s*$/, "");
+      big.selectionStart = big.selectionEnd = big.value.length;
+      big.value = text;
+      big.selectionStart = big.selectionEnd = text.length;
+      insertAtCursor(big, (text ? "\n\n" : "") + c + " {\n  \n}\n", 3);
+      big.scrollTop = big.scrollHeight;
+    });
+    // drag to resize (pointer events: Chrome, Edge, Firefox, Safari 13+)
+    var grip = $("#dockGrip"), dock = $("#cssDock"), startY, startH;
+    grip.addEventListener("pointerdown", function (e) {
+      startY = e.clientY; startH = dock.offsetHeight; grip.setPointerCapture(e.pointerId);
+    });
+    grip.addEventListener("pointermove", function (e) {
+      if (startY == null) return;
+      dock.style.height = Math.max(160, Math.min(window.innerHeight * 0.8, startH + startY - e.clientY)) + "px";
+      layoutDevices();
+    });
+    grip.addEventListener("pointerup", function () { startY = null; });
+  }
+  function insertAtCursor(ta, text, backBy) {
+    var a = ta.selectionStart, b = ta.selectionEnd;
+    ta.value = ta.value.slice(0, a) + text + ta.value.slice(b);
+    var pos = a + text.length - (backBy || 0);
+    ta.selectionStart = ta.selectionEnd = pos;
+    ta.focus();
+    ta.dispatchEvent(new Event("input"));
+  }
+  function openDock(open) {
+    $("#cssDock").classList.toggle("hidden", !open);
+    $(".stage").classList.toggle("docked", open);
+    if (open) { $("#cssBig").value = theme.custom_css; setTimeout(function () { $("#cssBig").focus(); }, 30); }
+    layoutDevices();
+  }
+
+  // ---------- import / export ----------
+  function buildIO() {
+    $("#exportBtn").addEventListener("click", function () {
+      var blob = new Blob([JSON.stringify(theme, null, 2)], { type: "application/json" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = (activePreset || "kanjideck-theme").replace(/[^\w\- ]+/g, "") + ".json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    });
+    $("#importBtn").addEventListener("click", function () { $("#importFile").click(); });
+    $("#importFile").addEventListener("change", function () {
+      var f = this.files[0]; this.value = "";
+      if (!f) return;
+      readText(f, function (text) {
+        try { var d = JSON.parse(text); applyTheme(d && d.theme ? d.theme : d); }
+        catch (e) { alert("Could not read theme JSON: " + e.message); }
+      });
+    });
+    $("#resetBtn").addEventListener("click", function () { applyTheme(init.defaults, "Sakura (default)"); });
+  }
+  function readText(file, cb) {
+    var r = new FileReader();
+    r.onload = function () { cb(String(r.result)); };
+    r.onerror = function () { alert("Could not read file"); };
+    r.readAsText(file, "utf-8");
+  }
+
+  // ---------- deck tab ----------
+  function buildDeck() {
+    $("#sourceSeg").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button") : null; if (!b) return;
+      deck.source = b.getAttribute("data-v"); syncDeck();
+    });
+    $("#levels").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button") : null; if (!b) return;
+      deck.level[deck.source] = deck.source === "grade" ? Number(b.getAttribute("data-v")) : b.getAttribute("data-v"); syncDeck();
+    });
+    var drop = $("#drop");
+    $("#csvFile").addEventListener("change", function () { if (this.files[0]) loadCsv(this.files[0]); this.value = ""; });
+    ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("over"); }); });
+    ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove("over"); }); });
+    drop.addEventListener("drop", function (e) { var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) loadCsv(f); });
+    $("#outDir").addEventListener("change", saveDeck);
+    $("#genBtn").addEventListener("click", generate);
+    $("#browseBtn").addEventListener("click", function () { openPicker($("#outDir").value); });
+  }
+  function loadCsv(file) {
+    readText(file, function (text) {
+      deck.csvText = text; deck.csvName = file.name;
+      var rows = text.split(/\r?\n/).filter(function (l) { return l.trim(); }).length - 1;
+      $("#csvLabel").textContent = file.name;
+      $("#csvHint").textContent = Math.max(rows, 0) + " row" + (rows === 1 ? "" : "s") + " · click to change";
+    });
+  }
+  function syncDeck() {
+    $$("#sourceSeg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === deck.source); });
+    var isCsv = deck.source === "csv";
+    $("#levelWrap").classList.toggle("hidden", isCsv);
+    $("#csvWrap").classList.toggle("hidden", !isCsv);
+    if (!isCsv) {
+      var list = init.levels[deck.source], cur = deck.level[deck.source];
+      $("#levels").className = "levels" + (list.length === 6 ? " g6" : "");
+      $("#levels").innerHTML = list.map(function (l) {
+        return '<button type="button" class="lv' + (String(l) === String(cur) ? " on" : "") + '" data-v="' + l + '">' + (deck.source === "jlpt" ? String(l).toUpperCase() : l) + "</button>";
+      }).join("");
+    }
+    saveDeck();
+  }
+  function saveDeck() { saveLS(LS_DECK, { source: deck.source, level: deck.level, outDir: $("#outDir").value }); }
+
+  function generate() {
+    var btn = $("#genBtn");
+    if (deck.source === "csv" && !deck.csvText) { showStatus("err", "Choose a CSV file first"); return; }
+    btn.disabled = true;
+    $("#afterGen").classList.add("hidden");
+    showStatus("busy", deck.source === "csv" && !$("#fillApi").checked ? "Building deck from your CSV…" : "Building deck… fetching from Kanjilive can take a moment.");
+    api("/api/generate", {
+      theme: theme, source: deck.source, level: deck.level[deck.source],
+      csv_text: deck.csvText, csv_name: deck.csvName, deck_name: $("#deckName").value,
+      fill_from_api: $("#fillApi").checked,
+      output_filename: $("#outFile").value, output_dir: $("#outDir").value
+    }).then(function (d) {
+      var notes = [], r = d.report;
+      if (r) {
+        if (r.duplicates.length) notes.push("Skipped duplicates: " + r.duplicates.join(" "));
+        if (r.not_found.length) notes.push("Not in Kanjilive (CSV values only): " + r.not_found.join(" "));
+        if (r.api_error) notes.push("Kanjilive unavailable, used CSV values only");
+      }
+      showStatus("ok", "✓ " + d.count + " kanji saved to " + d.path, notes);
+      $("#afterGen").classList.remove("hidden");
+    }).catch(function (e) { showStatus("err", "✗ " + e.message); })
+      .then(function () { btn.disabled = false; });
+  }
+  function showStatus(kind, msg, notes) {
+    var st = $("#genStatus");
+    st.className = "status " + kind;
+    st.innerHTML = esc(msg) + (notes || []).map(function (n) { return "<small>" + esc(n) + "</small>"; }).join("");
+  }
+
+  // ---------- folder picker ----------
+  var picker = { path: "", dirs: [], kb: -1, sep: "/" };
+  function openPicker(start) {
+    $("#picker").classList.remove("hidden");
+    $("#dirSearch").value = "";
+    loadDir(start || init.default_output_dir);
+    setTimeout(function () { $("#dirSearch").focus(); }, 30);
+  }
+  function closePicker() { $("#picker").classList.add("hidden"); }
+  function loadDir(path) {
+    return api("/api/dirs?path=" + encodeURIComponent(path)).then(function (d) {
+      picker.path = d.path; picker.dirs = d.dirs; picker.kb = -1; picker.sep = d.path.indexOf("\\") >= 0 ? "\\" : "/";
+      $("#dirSearch").value = "";
+      renderCrumbs(d.path);
+      $("#shortcuts").innerHTML = d.shortcuts.map(function (s) { return '<button type="button" data-path="' + esc(s.path) + '">' + esc(s.label) + "</button>"; }).join("");
+      $("#dirSel").textContent = shortPath(d.path, 38); $("#dirSel").title = d.path;
+      renderDirs();
+    }).catch(function (e) { $("#dirList").innerHTML = '<div class="empty">' + esc(e.message) + "</div>"; });
+  }
+  function renderCrumbs(path) {
+    var sep = picker.sep, parts = path.split(sep), acc = "", html = "";
+    parts.forEach(function (p, i) {
+      if (i === 0) acc = p === "" ? sep : p + sep; else acc = acc.replace(/[\\/]$/, "") + sep + p;
+      if (i > 0 && p === "") return;
+      html += (i ? "<i>›</i>" : "") + '<button type="button" data-path="' + esc(acc) + '">' + esc(p || sep) + "</button>";
+    });
+    $("#crumbs").innerHTML = html;
+  }
+  function filtered() {
+    var q = $("#dirSearch").value.trim().toLowerCase();
+    if (!q || /[\\/~]/.test(q)) return picker.dirs;
+    return picker.dirs.filter(function (d) { return d.toLowerCase().indexOf(q) >= 0; });
+  }
+  function renderDirs() {
+    var q = $("#dirSearch").value.trim(), list = filtered(), ql = q.toLowerCase();
+    if (!list.length) { $("#dirList").innerHTML = '<div class="empty">' + (q && !/[\\/~]/.test(q) ? "No folder matches “" + esc(q) + "”" : "No subfolders") + "</div>"; return; }
+    $("#dirList").innerHTML = list.map(function (d, i) {
+      var label = esc(d);
+      if (q && !/[\\/~]/.test(q)) { var at = d.toLowerCase().indexOf(ql); label = esc(d.slice(0, at)) + "<mark>" + esc(d.slice(at, at + q.length)) + "</mark>" + esc(d.slice(at + q.length)); }
+      return '<button type="button" data-dir="' + esc(d) + '"' + (i === picker.kb ? ' class="kb"' : "") + '><span aria-hidden="true">📁</span><span>' + label + "</span></button>";
+    }).join("");
+  }
+  function shortPath(p, n) { return p.length > n ? "…" + p.slice(p.length - n + 1) : p; }
+  function setOutDir(p) { var el = $("#outDir"); el.value = p; el.scrollLeft = el.scrollWidth; }
+  function child(name) { return picker.path.replace(/[\\/]$/, "") + picker.sep + name; }
+  function buildPicker() {
+    $("#dirSearch").addEventListener("input", function () { picker.kb = -1; renderDirs(); });
+    $("#dirSearch").addEventListener("keydown", function (e) {
+      var list = filtered(), v = this.value.trim();
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        picker.kb = Math.max(0, Math.min(list.length - 1, picker.kb + (e.key === "ArrowDown" ? 1 : -1)));
+        renderDirs();
+        var el = $("#dirList .kb"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "nearest" });
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (/[\\/~]/.test(v)) loadDir(v);
+        else if (picker.kb >= 0 && list[picker.kb]) loadDir(child(list[picker.kb]));
+        else if (list.length === 1) loadDir(child(list[0]));
+      } else if (e.key === "Backspace" && !v) {
+        var up = picker.path.replace(/[\\/][^\\/]*$/, ""); loadDir(up || picker.sep);
+      } else if (e.key === "Escape") closePicker();
+    });
+    $("#dirList").addEventListener("click", function (e) { var b = e.target.closest ? e.target.closest("[data-dir]") : null; if (b) loadDir(child(b.getAttribute("data-dir"))); });
+    $("#crumbs").addEventListener("click", function (e) { var p = e.target.getAttribute("data-path"); if (p) loadDir(p); });
+    $("#shortcuts").addEventListener("click", function (e) { var p = e.target.getAttribute("data-path"); if (p) loadDir(p); });
+    $("#pickCancel").addEventListener("click", closePicker);
+    $("#picker").addEventListener("mousedown", function (e) { if (e.target === this) closePicker(); });
+    $("#pickUse").addEventListener("click", function () { setOutDir(picker.path); saveDeck(); closePicker(); });
+  }
+
+  // ---------- stage ----------
+  function buildStage() {
+    $("#sampleSeg").innerHTML = init.samples.map(function (s, i) { return '<button type="button" data-i="' + i + '"' + (i ? "" : ' class="on"') + ">" + esc(s.kanji) + "</button>"; }).join("");
+    $("#sampleSeg").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button") : null; if (!b) return;
+      sample = Number(b.getAttribute("data-i"));
+      $$("#sampleSeg button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      render();
+    });
+    $("#deviceSeg").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button") : null; if (!b) return;
+      device = b.getAttribute("data-v");
+      if (device === "desktop") orient = "landscape";
+      else if (!orientTouched) orient = "portrait";
+      layoutDevices();
+    });
+    $("#orientSeg").addEventListener("click", function (e) {
+      var b = e.target.closest ? e.target.closest("button") : null; if (!b || device === "desktop") return;
+      orient = b.getAttribute("data-v"); orientTouched = true; layoutDevices();
+    });
+    var resizeTimer;
+    window.addEventListener("resize", function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(layoutDevices, 80); });
+    $("#nightBtn").addEventListener("click", function () { night = !night; this.classList.toggle("on", night); render(); });
+    $$(".steps button").forEach(function (b) {
+      b.addEventListener("click", function () { goStep(Number(b.getAttribute("data-step"))); });
+    });
+    $("#prevBtn").addEventListener("click", function () { goStep(step - 1); });
+    $("#nextBtn").addEventListener("click", function () { goStep(step + 1); });
+    $("#helpBtn").addEventListener("click", function () { $("#guide").classList.remove("hidden"); });
+    $("#guideClose").addEventListener("click", closeGuide);
+    $("#guide").addEventListener("mousedown", function (e) { if (e.target === this) closeGuide(); });
+    $("#summary").addEventListener("click", function (e) { var t = e.target.getAttribute("data-go"); if (t) goStep(Number(t)); });
+  }
+  var step = 0;
+  function goStep(n) {
+    step = Math.max(0, Math.min(2, n));
+    $$(".step").forEach(function (el, i) { el.classList.toggle("hidden", i !== step); });
+    $$(".steps button").forEach(function (b, i) { b.classList.toggle("on", i === step); b.classList.toggle("done", i < step); });
+    $("#prevBtn").style.visibility = step === 0 ? "hidden" : "visible";
+    $("#nextBtn").style.visibility = step === 2 ? "hidden" : "visible";
+    if (step === 2) { renderSummary(); setOutDir($("#outDir").value); }
+    $("#step-" + step).scrollTop = 0;
+  }
+  function renderSummary() {
+    var src;
+    if (deck.source === "csv") src = deck.csvName ? "CSV: " + deck.csvName : "CSV (no file chosen yet)";
+    else if (deck.source === "jlpt") src = "JLPT " + String(deck.level.jlpt).toUpperCase();
+    else src = "School grade " + deck.level.grade;
+    var look = activePreset ? activePreset.replace(" (default)", "") : "Custom style";
+    $("#summary").innerHTML = "<span>Style</span><button type=\"button\" data-go=\"0\">" + esc(look) + "</button>" +
+      "<span>Kanji</span><button type=\"button\" data-go=\"1\">" + esc(src) + "</button>";
+  }
+  function closeGuide() { $("#guide").classList.add("hidden"); saveLS("kanjideck.guide.seen", 1); }
+
+  // Real viewport sizes (CSS px). Frames render at this size and are scaled to fit.
+  var DEVICES = { phone: [390, 844], tablet: [820, 1180], desktop: [1280, 800] };
+  var device = "phone", orient = "portrait", orientTouched = false;
+  function layoutDevices() {
+    var d = DEVICES[device], w = d[0], h = d[1];
+    if (device !== "desktop" && orient === "landscape") { w = d[1]; h = d[0]; }
+    var cards = $("#cards"), gap = 28, pad = 48;
+    var dock = $("#cssDock"), bottom = dock.classList.contains("hidden") || window.innerWidth <= 860 ? window.innerHeight : dock.getBoundingClientRect().top;
+    var availW = cards.clientWidth - pad, availH = bottom - cards.getBoundingClientRect().top - 64;
+    if (window.innerWidth <= 860) availH = 99999; // stacked mobile layout: fit width only
+    // Side by side if both fit at a readable scale, otherwise one per row.
+    var sideScale = Math.min((availW - gap) / 2 / w, availH / h, 1);
+    var rowScale = Math.min(availW / w, availH / h, 1);
+    var scale = sideScale >= 0.3 || sideScale >= rowScale * 0.8 ? sideScale : rowScale;
+    scale = Math.max(scale, 0.2);
+    $$(".device").forEach(function (el) {
+      el.style.width = Math.round(w * scale) + "px";
+      el.style.height = Math.round(h * scale) + "px";
+      el.className = "device " + device;
+      var f = $("iframe", el);
+      f.style.width = w + "px"; f.style.height = h + "px";
+      f.style.webkitTransform = f.style.transform = "scale(" + scale + ")";
+    });
+    $$("#deviceSeg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === device); });
+    $$("#orientSeg button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === orient); });
+    $("#orientSeg").style.opacity = device === "desktop" ? ".4" : "1";
+    $("#dims").textContent = w + " × " + h + " · " + Math.round(scale * 100) + "%";
+  }
+
+  // ---------- boot ----------
+  fetch("/api/init").then(function (r) { return r.json(); }).then(function (d) {
+    init = d; presets = d.presets;
+    buildStyle(); buildPresets(); buildCssDock(); buildIO(); buildDeck(); buildPicker(); buildStage();
+    layoutDevices();
+
+    var savedDeck = loadLS(LS_DECK) || {};
+    if (savedDeck.source) deck.source = savedDeck.source;
+    if (savedDeck.level) assign(deck.level, savedDeck.level);
+    setOutDir(savedDeck.outDir || init.default_output_dir);
+    syncDeck();
+
+    goStep(0);
+    if (!loadLS("kanjideck.guide.seen")) $("#guide").classList.remove("hidden");
+
+    var saved = loadLS(LS_THEME);
+    applyTheme(saved || init.defaults, saved ? "" : "Sakura (default)");
+  }).catch(function (e) { document.body.innerHTML = '<p style="padding:40px">Could not reach the Kanji Deck server: ' + esc(e.message) + "</p>"; });
+})();
+</script>
+</body>
+</html>

@@ -1,26 +1,39 @@
 [tool.poetry]
 name = "anki-kanji-deck-generator"
-version = "0.1.5"
-description = "Generate Anki flashcard decks for JLPT Kanji with customizable templates"
+version = "0.2.0"
+description = "Generate Anki flashcard decks for JLPT & Kyōiku kanji (or your own CSV list) with a visual card designer"
 authors = ["arirismansyah <rismansyah.ari48@gmail.com>"]
 readme = "README.md"
 license = "MIT"
 homepage = "https://github.com/arirismansyah/anki-kanji-deck-generator"
 repository = "https://github.com/arirismansyah/anki-kanji-deck-generator"
-keywords = ["anki", "jlpt", "kanji", "japanese", "flashcards", "language-learning"]
+keywords = ["anki", "jlpt", "kanji", "japanese", "flashcards", "language-learning", "apkg", "srs", "csv"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Education",
     "Topic :: Education",
     "License :: OSI Approved :: MIT License",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Natural Language :: Japanese",
+    "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
 ]
 packages = [{include = "kanjideck_generator", from = "src"}]
 include = [
-    "src/kanjideck_generator/template/*.html",
-    "src/kanjideck_generator/template/*.css",
+    "src/kanjideck_generator/ui/static/*",
 ]
+
+[tool.poetry.urls]
+"Changelog" = "https://github.com/arirismansyah/anki-kanji-deck-generator/blob/master/CHANGELOG.md"
+"Bug Tracker" = "https://github.com/arirismansyah/anki-kanji-deck-generator/issues"
+
+[tool.poetry.scripts]
+kanjideck-ui = "kanjideck_generator.ui.server:main"
 
 [tool.poetry.dependencies]
 python = "^3.11"

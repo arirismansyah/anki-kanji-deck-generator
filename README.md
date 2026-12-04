@@ -1,113 +1,264 @@
 # Anki Kanji Deck Generator
 
-A Python package designed to **generate Anki flashcard decks for JLPT and Kyōiku Kanji with highly customizable templates**. This tool provides a clean API using the `KanjiDeck` class to fetch comprehensive data from the **Kanjilive API** and build structured Anki decks (.apkg files) using the **genanki** library.
+[![PyPI](https://img.shields.io/pypi/v/anki-kanji-deck-generator)](https://pypi.org/project/anki-kanji-deck-generator/)
+[![Python](https://img.shields.io/pypi/pyversions/anki-kanji-deck-generator)](https://pypi.org/project/anki-kanji-deck-generator/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-## 🌟 Features
+Generate **Anki flashcard decks (`.apkg`) for Japanese kanji**: every JLPT level (N5–N1), every Kyōiku school grade (1–6), or **your own kanji list from a CSV file**, with card styles you design yourself in a visual editor.
 
-* **Flexible API:** Easy-to-use `KanjiDeck().generate_deck()` method allows simple deck creation via code.
-* **Dual Filtering Support:** Generate decks based on:
-    * **JLPT Levels:** N5, N4, N3, N2, N1.
-    * **Kyōiku Grades:** Grade 1 through Grade 6.
-* **Customizable Templates:** Supports using custom HTML and CSS templates for unique card styling.
-* **Simple Installation:** Available directly via PyPI.
+<img src="https://raw.githubusercontent.com/arirismansyah/anki-kanji-deck-generator/master/docs/images/studio.png" alt="Kanji Deck Studio: card designer with live preview" width="100%">
+
+## ✨ Features
+
+* **Ready-made decks**: JLPT N5–N1 and Kyōiku grades 1–6, with data from the [Kanjilive API](https://kanjialive.com/).
+* **Your own kanji list**: build a deck from a CSV file with your own meanings, readings and mnemonics.
+* **Kanji Deck Studio** (`kanjideck-ui`): a local web app that guides you through 3 steps (**Style → Kanji → Generate**) with a live preview of the front and back of the card.
+* **Responsive cards**: preview them on phone, tablet and desktop. Text shrinks on phones, the card width is capped on big screens, and heights are a % of the screen.
+* **Presets & style files**: 5 built-in looks (Sakura, Matcha, Indigo, Sumi dark, Minimal), your own saved presets, and `.json` style files to back up or share.
+* **Full control**: colors, fonts, text sizes, card width & height, layout, visible sections, plus a custom CSS editor.
+* **Simple Python API**: `KanjiDeck(theme=...).generate_deck(...)` / `.generate_deck_from_csv(...)`.
+* **No extra dependencies for the UI**: it runs on Python's standard library, in Chrome, Edge, Firefox and Safari.
 
 ---
 
-## 🛠️ Prerequisites
+## 🛠️ Requirements
 
-* **Python 3.11** or newer.
-
----
+* **Python 3.11** or newer
+* Internet access for JLPT / grade decks (data comes from Kanjilive). CSV decks work offline.
 
 ## 🚀 Installation
 
-Install the package directly from PyPI using pip:
-
 ```bash
 pip install anki-kanji-deck-generator
-````
+```
 
------
+---
 
-## 💡 Usage
+## 🎨 Quick start: Kanji Deck Studio (no code)
 
-The primary way to use this tool is by importing the `KanjiDeck` class and calling the `generate_deck` method with the desired parameters within a Python script.
+```bash
+kanjideck-ui
+```
 
-### Example: Generating All Decks
+Your browser opens `http://127.0.0.1:8765/`. A short guide appears on the first visit (open it again with the **?** button).
 
-Create a Python file (e.g., `generate_all.py`) and include the following code to generate all JLPT and Kyōiku Grade decks:
+### Step 1: Style
+
+* Pick a **preset**, then adjust colors, font, kanji weight and text sizes.
+* **Layout**: readings side by side or stacked, corner radius, **max width**, **front height**, **back height** (or *auto* to fit the content), and which sections to show (meaning, romaji, mnemonic, gradient, shadow).
+* **Preview** on **Phone / Tablet / Desktop** in portrait or landscape at real screen sizes, with sample kanji and Anki night mode.
+* **Custom CSS**: click **⤢ Open editor** for a large editor docked under the preview. Click a class name to insert a rule; the preview updates live.
+* **+ Save current** stores the style as a named preset. **Download .json / Load .json** saves the style as a file you can back up, share, or use from Python.
+
+### Step 2: Kanji
+
+* **JLPT**: N5, N4, N3, N2 or N1
+* **School grade**: Kyōiku grade 1–6
+* **CSV file**: your own kanji list (see [CSV format](#-decks-from-your-own-kanji-list-csv))
+
+### Step 3: Generate
+
+* Click **Browse…** to choose the output folder. You can search folders, type a path, or use the Home / Desktop / Documents / Downloads shortcuts.
+* Click **Generate .apkg**, then import the file in Anki: **File → Import** (on phones, open it with AnkiDroid / AnkiMobile).
+
+**Options**
+
+```bash
+kanjideck-ui --port 9000        # use another port
+kanjideck-ui --no-browser       # don't open a browser tab
+python -m kanjideck_generator.ui  # same as kanjideck-ui
+```
+
+Saved presets are stored in `~/.kanjideck/themes/`. Set the `KANJIDECK_THEMES_DIR` environment variable to use another folder.
+
+---
+
+## 💡 Python API
+
+### Generate JLPT / grade decks
 
 ```python
 from kanjideck_generator import KanjiDeck
-# Initialize the deck generator
-generator = KanjiDeck()
 
-# --- Generate JLPT Decks (N5 to N1) ---
-print("Generating JLPT decks...")
+generator = KanjiDeck()  # default "Sakura" style
+
+# JLPT levels: 'n5', 'n4', 'n3', 'n2', 'n1'
 generator.generate_deck(level_type='jlpt', level='n5', output_filename='jlpt_n5_deck.apkg')
-generator.generate_deck(level_type='jlpt', level='n4', output_filename='jlpt_n4_deck.apkg')
-generator.generate_deck(level_type='jlpt', level='n3', output_filename='jlpt_n3_deck.apkg')
-generator.generate_deck(level_type='jlpt', level='n2', output_filename='jlpt_n2_deck.apkg')
-generator.generate_deck(level_type='jlpt', level='n1', output_filename='jlpt_n1_deck.apkg')
 
-# --- Generate Kyōiku Grade Decks (Grade 1 to 6) ---
-print("Generating Grade decks...")
+# Kyōiku grades: 1–6
 generator.generate_deck(level_type='grade', level=1, output_filename='grade_1_deck.apkg')
-generator.generate_deck(level_type='grade', level=2, output_filename='grade_2_deck.apkg')
-generator.generate_deck(level_type='grade', level=3, output_filename='grade_3_deck.apkg')
-generator.generate_deck(level_type='grade', level=4, output_filename='grade_4_deck.apkg')
-generator.generate_deck(level_type='grade', level=5, output_filename='grade_5_deck.apkg')
-generator.generate_deck(level_type='grade', level=6, output_filename='grade_6_deck.apkg')
-```
 ```
 
+`generate_deck` returns `(output_path, kanji_count)`. Files are written to `generator.result_dir` (default `../result`, relative to where you run the script). Change it with:
 
-### Running the Example
-
-Execute the script using your Python interpreter:
-
-```bash
-python generate_all.py
+```python
+generator.result_dir = "decks"
 ```
 
-### Importing into Anki
+<details>
+<summary>Generate every deck at once</summary>
 
-Find the generated `.apkg` files in the directory where you ran the script, open your Anki application, and import them via **File** → **Import**.
+```python
+from kanjideck_generator import KanjiDeck
 
------
+generator = KanjiDeck(theme="Indigo")
+
+for level in ["n5", "n4", "n3", "n2", "n1"]:
+    generator.generate_deck(level_type="jlpt", level=level, output_filename=f"jlpt_{level}_deck.apkg")
+
+for grade in range(1, 7):
+    generator.generate_deck(level_type="grade", level=grade, output_filename=f"grade_{grade}_deck.apkg")
+```
+</details>
+
+| Level | Kyōiku grades included | Kanji |
+|---|---|---|
+| N5 | 1, 2 | 240 |
+| N4 | 3 | 200 |
+| N3 | 4, 5 | 385 |
+| N2 | 6 | 181 |
+| N1 | kanji without a school grade | 229 |
+
+*JLPT levels are approximated from Kyōiku grades; counts are from the Kanjilive data at the time of writing.*
+
+### Use a style
+
+`theme` accepts a **preset name** (built-in or saved in the Studio), a **`.json` style file**, a **dict**, or a **`DeckTheme`**:
+
+```python
+from kanjideck_generator import KanjiDeck, DeckTheme
+
+KanjiDeck(theme="Matcha")                 # built-in preset
+KanjiDeck(theme="My Blue Style")          # preset saved with "+ Save current"
+KanjiDeck(theme="my-style.json")          # file from "Download .json"
+KanjiDeck(theme={"primary_color": "#3949ab", "show_romaji": False})
+
+theme = DeckTheme(
+    primary_color="#3949ab",
+    secondary_color="#1a237e",
+    front_kanji_size=100,
+    card_max_width=600,
+    front_height=50,
+    back_auto_height=True,
+)
+theme.save("indigo-big.json")             # load later with DeckTheme.load(...)
+KanjiDeck(theme=theme)
+```
+
+<details>
+<summary>All <code>DeckTheme</code> settings</summary>
+
+| Setting | Default | Description |
+|---|---|---|
+| `primary_color`, `secondary_color` | `#f500a1`, `#d4008a` | Header color and gradient end |
+| `use_gradient` | `True` | Gradient or solid header |
+| `header_text_color` | `#ffffff` | Kanji color on the header |
+| `card_background`, `meaning_background`, `reading_background`, `border_color` | white / light greys | Surfaces and dividers |
+| `text_color`, `muted_color`, `label_color` | greys | Main text, romaji, labels |
+| `mnemonic_background`, `mnemonic_border`, `mnemonic_accent` | yellows | Mnemonic box |
+| `font_family` | Hiragino Sans, Yu Gothic, Meiryo | Any CSS font stack |
+| `kanji_weight` | `300` | 100–900 |
+| `front_kanji_size`, `back_kanji_size` | `80`, `64` | px (tablet / desktop) |
+| `meaning_size`, `reading_ja_size`, `romaji_size`, `mnemonic_size` | `20`, `28`, `16`, `15` | px (tablet / desktop) |
+| `border_radius` | `16` | Corner radius, px |
+| `card_max_width` | `640` | Max card width on big screens, px |
+| `front_height` | `60` | Front height, % of screen height |
+| `back_height`, `back_auto_height` | `60`, `True` | Back height in %, or fit the content |
+| `readings_layout` | `"side"` | `"side"` or `"stacked"` |
+| `show_meaning`, `show_romaji`, `show_mnemonic`, `show_shadow` | `True` | Toggle sections |
+| `custom_css` | `""` | Extra CSS added at the end |
+
+Colors must be `#rrggbb`. Text sizes apply to tablet / desktop; on phones (≤ 480 px wide) they shrink by about 15–20% automatically.
+</details>
+
+### 📏 Recommended sizes for Anki
+
+| | Phone (AnkiDroid / AnkiMobile) | Tablet | Desktop (Anki) |
+|---|---|---|---|
+| Card width | full width | 560–700 px | **560–700 px**, centered |
+| Front height | 50–60% of screen | 50–60% | 50–60% |
+| Back | fits one screen (no scrolling) | fit content | fit content |
+
+Comfortable text sizes: front kanji **80–120**, back kanji **56–72**, kana **24–32**, meaning **18–22**, romaji / mnemonic **14–16**. The defaults are within these ranges.
+
+---
+
+## 📄 Decks from your own kanji list (CSV)
+
+If you have your own kanji list, the deck is built from **your CSV data, not from the Kanjilive API**, so you can write your own meanings, readings and mnemonics. Only the `kanji` column is required:
+
+```csv
+kanji,meaning,kunyomi_ja,kunyomi,onyomi_ja,onyomi,mnemonic
+日,"day, sun",ひ,hi,ニチ,nichi,A window with the sun shining through it.
+水,water,みず,mizu,スイ,sui,
+```
+
+| Column | Content |
+|---|---|
+| `kanji` | The character (**required**) |
+| `meaning` | English meaning(s) |
+| `kunyomi_ja` / `kunyomi` | Kun'yomi in kana / romaji |
+| `onyomi_ja` / `onyomi` | On'yomi in kana / romaji |
+| `mnemonic` | Memory hint |
+
+* Comma, semicolon and tab separators (e.g. Excel exports, UTF-8 with BOM) are detected automatically.
+* Column names are case-insensitive; unknown columns are ignored. Repeated kanji are skipped.
+* Download a template from the Studio (**Kanji → CSV file → Download CSV template**).
+
+```python
+from kanjideck_generator import KanjiDeck
+
+generator = KanjiDeck(theme="Matcha")
+generator.generate_deck_from_csv("my_kanji.csv", output_filename="my_deck.apkg",
+                                 deck_name="My Kanji")
+
+# Optional: fill empty cells from Kanjilive (needs internet)
+generator.generate_deck_from_csv("my_kanji.csv", output_filename="my_deck.apkg", fill_from_api=True)
+```
+
+---
 
 ## 📸 Screenshots
 
-Here are examples of the generated Anki flashcards as they appear in the AnkiDroid mobile app:
+Generated cards in the AnkiDroid mobile app. The front shows the kanji; the back shows meaning, readings and the mnemonic hint.
 
-### Front of the Card
-The front of the card typically displays the Kanji character, prompting the user to recall its meaning and readings.
+<img src="https://raw.githubusercontent.com/arirismansyah/anki-kanji-deck-generator/master/src/kanjideck_generator/media/front.jpeg" height="500" alt="Front of the card">
+<img src="https://raw.githubusercontent.com/arirismansyah/anki-kanji-deck-generator/master/src/kanjideck_generator/media/back.jpeg" height="500" alt="Back of the card">
 
-### Back of the Card
-The back of the card reveals all about the Kanji including readings, meanings, and mnemonic hint.
+---
 
-<img src="https://github.com/arirismansyah/anki-kanji-deck-generator/blob/master/src/kanjideck_generator/media/front.jpeg" height='500px'>
-<img src="https://github.com/arirismansyah/anki-kanji-deck-generator/blob/master/src/kanjideck_generator/media/back.jpeg" height='500px'>
+## ❓ FAQ
 
+**Will importing a new version of a deck update my existing cards?**
+Each generated deck gets new IDs, so Anki imports it as a separate deck and note type. Your review history in older decks is not changed.
 
+**The Studio says the port is in use.**
+Run `kanjideck-ui --port 9000` (any free port).
 
-## 📦 Key Dependencies
+**Is the Studio reachable from other computers?**
+No. It listens on `127.0.0.1` only and rejects requests from other websites.
 
-This package automatically installs the following core dependencies:
+**Where is my style saved?**
+The current style is remembered by your browser. Named presets go to `~/.kanjideck/themes/`, and **Download .json** gives you a portable file.
 
-  * `genanki`: For programmatic generation of Anki decks.
-  * `requests`: For fetching data from the Kanjilive API.
-  * `pandas`: For data manipulation and structuring.
-  * `pydantic`: For validating the fetched Kanji data schema.
+---
 
------
+## 📦 Dependencies
+
+* [`genanki`](https://github.com/kerrickstaley/genanki): builds the `.apkg` decks
+* `requests`: fetches kanji data from the Kanjilive API
+* `pandas`: data handling
+* `pydantic`: validates styles and data
+* `dotenv`: optional configuration via `.env` (`RAPID_API_KEY`, `RAPID_API_HOST`)
 
 ## 🤝 Credits
 
-This project relies on the following excellent tools and services:
+* **[Kanji alive](https://kanjialive.com/)** and the Kanjialive API: kanji data, meanings, readings and mnemonic hints
+* **[genanki](https://github.com/kerrickstaley/genanki)**: deck construction
 
-  * **[Kanjilive API](https://www.google.com/search?q=https://kanjilive.com/)**: The source for comprehensive Kanji data.
-  * **[genanki](https://github.com/kerrickstaley/genanki)**: The library used for deck construction.
+## 📝 Changelog
+
+See [CHANGELOG.md](https://github.com/arirismansyah/anki-kanji-deck-generator/blob/master/CHANGELOG.md).
 
 ## 📄 License
 
