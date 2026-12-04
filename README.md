@@ -262,4 +262,4 @@ See [CHANGELOG.md](https://github.com/arirismansyah/anki-kanji-deck-generator/bl
 
 ## 📄 License
 
-This project is licensed under the **MIT License**.
+This project is licensed under the **MIT License**. See [LICENSE](https://github.com/arirismansyah/anki-kanji-deck-generator/blob/master/LICENSE).
